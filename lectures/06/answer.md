@@ -230,4 +230,166 @@ in Google Cloud Shell.
 
 ### Advanced
 
-Pending.
+#### Research objective
+
+Compare the MCP configuration of OpenAI Codex and Cursor
+with the AIE2026 course agent.
+
+Research date: 2026-11-28.
+
+#### Official documentation
+
+- Codex MCP:
+  https://developers.openai.com/codex/mcp
+- Codex configuration:
+  https://developers.openai.com/codex/config-basic
+- Cursor MCP:
+  https://cursor.com/docs/mcp
+
+#### Configuration comparison
+
+| Feature | Course agent | Codex | Cursor |
+|---|---|---|---|
+| Format | JSON | TOML | JSON |
+| Root key | mcpServers | mcp_servers | mcpServers |
+| Project file | app/mcp_servers.json | .codex/config.toml | .cursor/mcp.json |
+| Global file | Not implemented | ~/.codex/config.toml | ~/.cursor/mcp.json |
+| Local server | command and args | command and args | command and args |
+| Remote server | url | url | url |
+| STDIO | Supported | Supported | Supported |
+| Streamable HTTP | Supported | Supported | Supported |
+
+The course agent explicitly loads its configuration file.
+Codex and Cursor support both project-level and user-level
+configuration.
+
+Codex loads project-level configuration for trusted projects.
+Cursor supports project and global configuration for its
+editor and CLI. Hosted Cloud Agents have separate settings.
+
+#### Equivalent Codex configuration
+
+Example project file: .codex/config.toml
+
+```toml
+[mcp_servers.glossary]
+command = "uv"
+args = ["run", "python", "-m", "app.mcp_server"]
+
+[mcp_servers.fetch]
+command = "uvx"
+args = ["mcp-server-fetch==2026.11.11", "--no-readability-js"]
+
+[mcp_servers.aws]
+url = "https://knowledge-mcp.global.api.aws"
+```
+
+#### Equivalent Cursor configuration
+
+Example project file: .cursor/mcp.json
+
+```json
+{
+  "mcpServers": {
+    "glossary": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["run", "python", "-m", "app.mcp_server"]
+    },
+    "fetch": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": [
+        "mcp-server-fetch==2026.11.11",
+        "--no-readability-js"
+      ]
+    },
+    "aws": {
+      "url": "https://knowledge-mcp.global.api.aws"
+    }
+  }
+}
+```
+
+These examples assume that uv and uvx are installed
+and the glossary subprocess starts from the course
+repository directory.
+
+#### Authentication and tool management
+
+The course loader supports command, args, env and url.
+Its current implementation does not explicitly configure
+OAuth or HTTP authentication headers.
+
+Codex supports environment-based credential forwarding,
+bearer-token environment variables, OAuth, tool selection
+and tool approval settings.
+
+Cursor supports environment variable interpolation,
+authentication headers and OAuth.
+
+These clients provide more configuration and permission
+management options than the minimal course implementation.
+
+#### External server provenance and security
+
+The Fetch server is distributed through the MCP
+reference servers repository:
+
+https://github.com/modelcontextprotocol/servers/tree/main/src/fetch
+
+Its documented defaults restrict private network access
+and enforce robots.txt rules for autonomous retrieval.
+
+The course pins the package to version 2026.11.11
+for reproducibility. The security restrictions were not
+disabled during the exercise.
+
+However, version pinning does not guarantee security.
+Published security advisories should be checked before
+using the server in production.
+
+https://github.com/modelcontextprotocol/servers/security/advisories
+
+The AWS Knowledge MCP server is provided by AWS:
+
+https://awslabs.github.io/mcp/servers/aws-knowledge-mcp-server
+
+The service does not require authentication, although
+rate limits apply.
+
+Remote tool inputs are transmitted to the provider.
+Confidential course datasets and personal credentials
+should not be sent to external MCP servers.
+
+API keys must not be committed to configuration files.
+Server provenance, permissions and data-handling risks
+should be reviewed before enabling external tools.
+
+#### Observations
+
+MCP standardizes communication between clients and servers
+without requiring identical configuration file formats.
+
+A single MCP server implementation can be reused by
+different clients with suitable configuration.
+
+The course agent provides a minimal implementation for
+understanding tool discovery, transport and execution.
+
+Codex and Cursor demonstrate how these concepts can be
+integrated into general-purpose AI coding environments.
+
+#### Verification and limitations
+
+The course MCP configuration was experimentally verified
+in Google Cloud Shell using Gemini 3.5 Flash Lite.
+
+All three servers were successfully connected.
+The completed implementation exposed nine tools.
+
+The Codex and Cursor examples are documentation-based.
+They were not installed or executed during this assignment.
+
+AI assistance was used for research, implementation
+guidance, test design and documentation.
