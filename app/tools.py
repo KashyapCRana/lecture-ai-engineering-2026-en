@@ -125,3 +125,57 @@ def search_graph(query: str) -> str:
         return json.dumps({"error": str(e)}, ensure_ascii=False)
     except APIError as e:
         return json.dumps({"error": api_error_message(e.code)}, ensure_ascii=False)
+
+
+def make_quiz(lecture: int) -> str:
+    """Generate a review question and answer for a course lecture.
+
+    Use this tool when the learner requests a quiz or practice
+    question for a specific lecture.
+
+    The lecture argument must be a positive integer corresponding
+    to a lecture with available glossary entries.
+
+    If the lecture is unavailable, return an actionable message
+    listing the supported lecture numbers. Do not invent quiz content.
+    """
+    import random
+
+    glossary = load_glossary()
+
+    supported = sorted({
+        entry["lecture"]
+        for entry in glossary
+    })
+
+    available = ", ".join(str(n) for n in supported)
+
+    if lecture < 1:
+        return (
+            f"Invalid lecture number: {lecture}. "
+            f"Use a positive lecture number. "
+            f"Available lectures: {available}."
+        )
+
+    terms = [
+        entry for entry in glossary
+        if entry["lecture"] == lecture
+    ]
+
+    if not terms:
+        return (
+            f"Lecture {lecture} is unavailable for quiz generation. "
+            f"Available lectures: {available}. "
+            "Choose a supported lecture."
+        )
+
+    selected = random.choice(terms)
+
+    return json.dumps(
+        {
+            "lecture": lecture,
+            "question": f"What does {selected['term']} mean?",
+            "answer": selected["definition"],
+        },
+        ensure_ascii=False,
+    )

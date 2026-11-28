@@ -119,7 +119,114 @@ tool registration and client-side tool discovery.
 
 ### Implementation
 
-Pending.
+#### What I implemented
+
+I reused the Lecture 03 make_quiz concept and published
+an improved version as an MCP tool.
+
+- Generates questions and answers from actual glossary entries.
+- Discovers supported lectures dynamically.
+- Handles unavailable, zero and negative lecture numbers.
+- Returns actionable validation messages instead of inventing content.
+- Requires no changes to the MCP client or its configuration.
+
+The available glossary lectures were 1, 2, 3, 4 and 6.
+The total number of discovered MCP tools increased from 8 to 9.
+
+#### Valid argument experiment
+
+Question: Create a quiz for Lecture 2.
+
+Actual trace:
+
+    [tool call]   glossary_make_quiz({'lecture': 2})
+
+The tool returned a grounded question about fine-tuning
+and its definition.
+
+- Input tokens: 5660
+- Output tokens: 178
+- Model responses: 2
+
+#### Invalid argument experiment
+
+Question: Make a quiz for Lecture 99.
+
+Actual trace:
+
+    [tool call]   glossary_make_quiz({'lecture': 99})
+
+The tool returned:
+
+    Lecture 99 is unavailable for quiz generation.
+    Available lectures: 1, 2, 3, 4, 6.
+    Choose a supported lecture.
+
+The model communicated the validation message without
+inventing a quiz.
+
+- Input tokens: 5621
+- Output tokens: 93
+- Model responses: 2
+
+Direct function calls also confirmed valid results for
+Lectures 2 and 3 and actionable errors for 0 and -1.
+
+#### Normal return versus raised exception
+
+I used a controlled FunctionModel and a temporary MCP
+server to compare both approaches using lecture=99.
+
+Normal return:
+
+    [tool call]   glossary_make_quiz({'lecture': 99})
+    [tool return] glossary_make_quiz -> Lecture 99 is unavailable for quiz generation. Available lectures: 1, 2, 3, 4, 6. Choose a supported lecture.
+
+Raised ValueError:
+
+    [tool call]   glossary_make_quiz({'lecture': 99})
+    [tool error]  glossary_make_quiz -> Error executing tool make_quiz
+
+With MCP SDK 2.3.0, the detailed unexpected exception
+remained in the server logs. The client received a generic
+error through RetryPromptPart.
+
+A normal return preserved the actionable message through
+ToolReturnPart.
+
+The initial experimental assertion incorrectly expected
+the exception details to reach the client. I corrected
+the assertion to reflect the observed SDK behavior and
+verified both message types and their contents.
+
+The two experimental servers expose different tool sets,
+so their token counts are not directly comparable.
+
+The production implementation retains normal returns
+for expected invalid inputs.
+
+#### Automated verification
+
+- Original course tests: 24 passed.
+- Additional quiz unit tests: 6 passed.
+- Additional MCP integration tests: 3 passed.
+- Complete test suite: 33 passed in 11.06 seconds.
+
+The additional tests use a local MCP server and controlled
+model without requiring external model API calls.
+
+#### Observations
+
+MCP allows reusable Python functions to be exposed to
+different clients without changing the agent implementation.
+
+Expected validation errors should provide useful recovery
+instructions. Unexpected internal exceptions should not
+unnecessarily expose implementation details.
+
+I verified tool discovery, real Gemini execution, boundary
+conditions, MCP message types and the automated test results
+in Google Cloud Shell.
 
 ### Advanced
 
