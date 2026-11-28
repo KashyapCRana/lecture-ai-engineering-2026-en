@@ -1,181 +1,155 @@
-# Lecture 06 answers
+# Lecture 06 Answers
 
 ## Exercises
 
 ### Step 1 - Tool discovery
 
-- Direct agent tool: search_materials
-- MCP agent tool: glossary_search_glossary
-- Both approaches expose tool names, descriptions and
-  argument schemas to the model.
-- The MCP agent discovers its tools from a separate server.
+Direct agent tool: `search_materials`
 
-### Step 2 - Own MCP server
+MCP agent tool: `glossary_search_glossary`
 
-- Tool name: glossary_search_glossary
-- Actual trace:
+Both agents provide tool names, descriptions and argument
+schemas to the model. The difference is that the MCP agent
+discovers its tools from a separate server.
+
+### Step 2 - Glossary MCP server
+
+Actual trace:
 
     [tool call]   glossary_search_glossary({'query': 'homework levels'})
 
-- The server returned the course glossary entry describing
-  the three homework levels.
-- Input tokens: 621
-- Output tokens: 150
-- Model responses: 2
+The model correctly explained the Basic, Implementation
+and Advanced homework levels using the glossary result.
 
-### Step 3 - Published Fetch MCP server
+### Step 3 - Fetch MCP server
 
-- Package: mcp-server-fetch==2026.11.11
-- Transport: stdio
-- Available tools: 2
-- Actual traces:
+Added `mcp-server-fetch==2026.11.11` to the configuration.
+
+Actual traces:
 
     [tool call]   fetch_fetch({'url': 'https://modelcontextprotocol.io/'})
     [tool call]   glossary_search_glossary({'query': 'Model Context Protocol'})
 
-- The website was successfully retrieved and summarized.
-- The agent additionally consulted the course glossary.
-- Input tokens: 3863
-- Output tokens: 146
-- Model responses: 3
+The model fetched the website and also searched the course
+glossary before answering.
 
-### Step 4 - Remote AWS Knowledge MCP server
+### Step 4 - AWS Knowledge MCP server
 
-- Endpoint: https://knowledge-mcp.global.api.aws
-- Transport: Streamable HTTP
-- Available tools across all servers: 7
-- AWS tools discovered: 5
-- Actual trace:
+Added the remote server:
+
+https://knowledge-mcp.global.api.aws
+
+Actual trace:
 
     [tool call]   aws_aws___search_documentation({'search_phrase': 'Amazon S3 versioning overview', 'topics': ['general']})
 
-- The server returned AWS documentation about S3 versioning.
-- The model explained version preservation and delete markers.
-- Input tokens: 6259
-- Output tokens: 91
-- Model responses: 2
+The model explained S3 versioning using the AWS
+documentation returned by the server.
 
-### Observations
+### Results
 
-- MCP separates tool implementation from agent implementation.
-- Servers can be added through configuration without modifying
-  the agent's source code.
-- Server-name prefixes distinguish tools from different servers.
-- The agent can combine tools from multiple MCP servers.
-- Input token consumption increased across these exercises,
-  although differences in questions, tool schemas and returned
-  content prevent a controlled comparison.
-- External MCP servers should be trusted and their permissions
-  and data-handling risks should be reviewed.
-- The AWS answer included a course lecture marker even though
-  the question concerned external documentation.
+| Exercise | Tools available | Input tokens | Output tokens | Model responses |
+|---|---:|---:|---:|---:|
+| Glossary | 1 | 621 | 150 | 2 |
+| Fetch | 2 | 3863 | 146 | 3 |
+| AWS | 7 | 6259 | 91 | 2 |
 
-### Environment
+The Fetch and AWS servers were added without changing
+the agent code. Fetch runs locally through stdio, while
+AWS Knowledge is accessed through Streamable HTTP.
 
-- Google Cloud Shell
-- Python 3.12.3
-- Pydantic AI 2.57.0
-- MCP SDK 2.3.0
-- Model: gemini-3.5-flash-lite
-- Baseline tests: 24 passed
+One interesting result was that the model used both Fetch
+and the glossary for a single question. The AWS answer
+also included a lecture number even though the question
+was about external documentation.
 
-Google Cloud Shell was used because the GitHub Codespaces
-usage allowance was exhausted.
+The token counts are not directly comparable because
+the questions, available tools and returned content differ.
 
 ## Homework
 
 ### Basic
 
-#### What I implemented
+Added the following registration in `app/mcp_server.py`:
 
-- Published the existing get_lecture_summary function
-  through app/mcp_server.py.
-- Kept the agent code and MCP configuration unchanged
-  from the completed exercise.
+```python
+server.tool()(tools.get_lecture_summary)
+```
 
-#### Results
+The number of tools increased from 7 to 8.
 
-- The number of available MCP tools increased from 7 to 8.
-- The agent automatically discovered glossary_get_lecture_summary.
-- Asked: What will we learn in Lecture 02?
+Question: What will we learn in Lecture 02?
 
 Actual trace:
 
     [tool call]   glossary_get_lecture_summary({'lecture': 2})
     [tool return] glossary_get_lecture_summary -> # Lecture 02 Fine-Tuning and LoRA
 
-- Input tokens: 5784
-- Output tokens: 340
-- Model responses: 2
-- Test results: 24 passed in 5.64 seconds.
+The model returned a summary of fine-tuning, LoRA,
+QLoRA and the practical exercises.
 
-#### Observations
+Input: 5784 tokens
+Output: 340 tokens
+Model responses: 2
 
-The agent discovered the newly published tool without
-requiring changes to the client implementation.
+All 24 existing tests passed.
 
-This demonstrates the separation between MCP server-side
-tool registration and client-side tool discovery.
+No changes to the agent or its configuration were needed
+for the new tool to become available.
 
 ### Implementation
 
-#### What I implemented
+I extended the `make_quiz` concept from Lecture 03 and
+registered it as an MCP tool.
 
-I reused the Lecture 03 make_quiz concept and published
-an improved version as an MCP tool.
+The function generates a question and answer using a
+random glossary entry from the requested lecture.
+Supported lecture numbers are obtained from the glossary
+rather than hardcoded.
 
-- Generates questions and answers from actual glossary entries.
-- Discovers supported lectures dynamically.
-- Handles unavailable, zero and negative lecture numbers.
-- Returns actionable validation messages instead of inventing content.
-- Requires no changes to the MCP client or its configuration.
+The available lectures in the current glossary are
+1, 2, 3, 4 and 6.
 
-The available glossary lectures were 1, 2, 3, 4 and 6.
-The total number of discovered MCP tools increased from 8 to 9.
+After registration, nine MCP tools were available.
 
-#### Valid argument experiment
+#### Valid and invalid arguments
 
 Question: Create a quiz for Lecture 2.
 
-Actual trace:
-
     [tool call]   glossary_make_quiz({'lecture': 2})
 
-The tool returned a grounded question about fine-tuning
-and its definition.
+The tool generated a question about fine-tuning and
+returned its glossary definition.
 
-- Input tokens: 5660
-- Output tokens: 178
-- Model responses: 2
-
-#### Invalid argument experiment
+Input: 5660 tokens
+Output: 178 tokens
+Model responses: 2
 
 Question: Make a quiz for Lecture 99.
 
-Actual trace:
-
     [tool call]   glossary_make_quiz({'lecture': 99})
 
-The tool returned:
+Returned message:
 
     Lecture 99 is unavailable for quiz generation.
     Available lectures: 1, 2, 3, 4, 6.
     Choose a supported lecture.
 
-The model communicated the validation message without
-inventing a quiz.
+Input: 5621 tokens
+Output: 93 tokens
+Model responses: 2
 
-- Input tokens: 5621
-- Output tokens: 93
-- Model responses: 2
+The model communicated the error instead of generating
+a quiz for a nonexistent lecture.
 
-Direct function calls also confirmed valid results for
-Lectures 2 and 3 and actionable errors for 0 and -1.
+Direct function calls also produced valid quizzes for
+Lectures 2 and 3 and validation messages for 0 and -1.
 
-#### Normal return versus raised exception
+#### Return vs raise
 
-I used a controlled FunctionModel and a temporary MCP
-server to compare both approaches using lecture=99.
+I compared normal returns and raised exceptions using
+Lecture 99 and a controlled FunctionModel. The exception
+was raised inside a temporary MCP server.
 
 Normal return:
 
@@ -187,64 +161,51 @@ Raised ValueError:
     [tool call]   glossary_make_quiz({'lecture': 99})
     [tool error]  glossary_make_quiz -> Error executing tool make_quiz
 
-With MCP SDK 2.3.0, the detailed unexpected exception
-remained in the server logs. The client received a generic
-error through RetryPromptPart.
+Initially, the exception test failed because I expected
+the detailed error message to reach the model.
 
-A normal return preserved the actionable message through
-ToolReturnPart.
+With MCP SDK 2.3.0, the full exception was logged on
+the server, but only a generic error reached the client
+as a RetryPromptPart. A normal return preserved the
+message in a ToolReturnPart.
 
-The initial experimental assertion incorrectly expected
-the exception details to reach the client. I corrected
-the assertion to reflect the observed SDK behavior and
-verified both message types and their contents.
+I corrected the test to check this behavior.
 
-The two experimental servers expose different tool sets,
-so their token counts are not directly comparable.
+The two servers expose different tool sets, so I did not
+compare their token consumption.
 
-The production implementation retains normal returns
-for expected invalid inputs.
+For an expected input error, returning a useful message
+is preferable in this case because the model can tell
+the learner which lecture numbers are available.
 
-#### Automated verification
+#### Tests
 
-- Original course tests: 24 passed.
-- Additional quiz unit tests: 6 passed.
-- Additional MCP integration tests: 3 passed.
-- Complete test suite: 33 passed in 11.06 seconds.
+Added six unit tests and three MCP integration tests.
 
-The additional tests use a local MCP server and controlled
-model without requiring external model API calls.
+The unit tests cover valid quizzes, invalid lecture
+numbers and dynamic discovery of available lectures.
 
-#### Observations
+The integration tests check valid and invalid tool calls
+through MCP, including the return vs raise experiment.
 
-MCP allows reusable Python functions to be exposed to
-different clients without changing the agent implementation.
+The additional automated tests do not require Gemini
+API calls.
 
-Expected validation errors should provide useful recovery
-instructions. Unexpected internal exceptions should not
-unnecessarily expose implementation details.
-
-I verified tool discovery, real Gemini execution, boundary
-conditions, MCP message types and the automated test results
-in Google Cloud Shell.
+Final result: 33 passed in 13.82 seconds.
 
 ### Advanced
 
-#### Research objective
-
-Compare the MCP configuration of OpenAI Codex and Cursor
-with the AIE2026 course agent.
+I chose Codex and Cursor for comparison because I use
+AI coding tools and wanted to understand how the course
+configuration relates to these applications.
 
 Research date: 2026-11-28.
 
-#### Official documentation
+Official references:
 
-- Codex MCP:
-  https://developers.openai.com/codex/mcp
-- Codex configuration:
-  https://developers.openai.com/codex/config-basic
-- Cursor MCP:
-  https://cursor.com/docs/mcp
+- https://developers.openai.com/codex/mcp
+- https://developers.openai.com/codex/config-basic
+- https://cursor.com/docs/mcp
 
 #### Configuration comparison
 
@@ -254,22 +215,18 @@ Research date: 2026-11-28.
 | Root key | mcpServers | mcp_servers | mcpServers |
 | Project file | app/mcp_servers.json | .codex/config.toml | .cursor/mcp.json |
 | Global file | Not implemented | ~/.codex/config.toml | ~/.cursor/mcp.json |
-| Local server | command and args | command and args | command and args |
+| Local server | command, args | command, args | command, args |
 | Remote server | url | url | url |
-| STDIO | Supported | Supported | Supported |
-| Streamable HTTP | Supported | Supported | Supported |
+| STDIO | Yes | Yes | Yes |
+| Streamable HTTP | Yes | Yes | Yes |
 
-The course agent explicitly loads its configuration file.
-Codex and Cursor support both project-level and user-level
-configuration.
+The course agent explicitly reads its configuration file.
+Codex and Cursor also support global configurations.
+Codex requires project trust for project-level settings.
 
-Codex loads project-level configuration for trusted projects.
-Cursor supports project and global configuration for its
-editor and CLI. Hosted Cloud Agents have separate settings.
+#### Codex example
 
-#### Equivalent Codex configuration
-
-Example project file: .codex/config.toml
+File: `.codex/config.toml`
 
 ```toml
 [mcp_servers.glossary]
@@ -284,9 +241,9 @@ args = ["mcp-server-fetch==2026.11.11", "--no-readability-js"]
 url = "https://knowledge-mcp.global.api.aws"
 ```
 
-#### Equivalent Cursor configuration
+#### Cursor example
 
-Example project file: .cursor/mcp.json
+File: `.cursor/mcp.json`
 
 ```json
 {
@@ -311,85 +268,53 @@ Example project file: .cursor/mcp.json
 }
 ```
 
-These examples assume that uv and uvx are installed
-and the glossary subprocess starts from the course
-repository directory.
+Both examples require uv and uvx to be available and
+the glossary server to start in the repository directory.
 
-#### Authentication and tool management
+Cursor's configuration is particularly similar to the
+course configuration. Codex uses TOML, but the command,
+arguments and remote URL serve the same purposes.
+
+#### Authentication and security
 
 The course loader supports command, args, env and url.
-Its current implementation does not explicitly configure
-OAuth or HTTP authentication headers.
+It does not explicitly configure OAuth or HTTP headers.
 
-Codex supports environment-based credential forwarding,
-bearer-token environment variables, OAuth, tool selection
-and tool approval settings.
+Codex supports environment-based credentials, OAuth
+and tool approval settings. Cursor also supports
+environment variable interpolation, authentication
+headers and OAuth.
 
-Cursor supports environment variable interpolation,
-authentication headers and OAuth.
+The Fetch server documents restrictions on private IP
+addresses and robots.txt handling. I kept the default
+restrictions enabled during the exercise.
 
-These clients provide more configuration and permission
-management options than the minimal course implementation.
+AWS Knowledge MCP does not require authentication,
+although rate limits apply.
 
-#### External server provenance and security
+Remote servers receive tool inputs, so confidential
+course data and credentials should not be sent to them.
 
-The Fetch server is distributed through the MCP
-reference servers repository:
+Additional references:
 
-https://github.com/modelcontextprotocol/servers/tree/main/src/fetch
+- https://github.com/modelcontextprotocol/servers/tree/main/src/fetch
+- https://github.com/modelcontextprotocol/servers/security/advisories
+- https://awslabs.github.io/mcp/servers/aws-knowledge-mcp-server
 
-Its documented defaults restrict private network access
-and enforce robots.txt rules for autonomous retrieval.
+The Codex and Cursor examples are based on documentation.
+I did not run these configurations in either client.
 
-The course pins the package to version 2026.11.11
-for reproducibility. The security restrictions were not
-disabled during the exercise.
+## Environment and verification
 
-However, version pinning does not guarantee security.
-Published security advisories should be checked before
-using the server in production.
+- Google Cloud Shell (Codespaces quota was exhausted)
+- Python 3.12.3
+- Pydantic AI 2.57.0
+- MCP SDK 2.3.0
+- gemini-3.5-flash-lite
+- Final test result: 33 passed
 
-https://github.com/modelcontextprotocol/servers/security/advisories
+I verified the tool calls, returned messages, invalid
+arguments and automated test results in Cloud Shell.
 
-The AWS Knowledge MCP server is provided by AWS:
-
-https://awslabs.github.io/mcp/servers/aws-knowledge-mcp-server
-
-The service does not require authentication, although
-rate limits apply.
-
-Remote tool inputs are transmitted to the provider.
-Confidential course datasets and personal credentials
-should not be sent to external MCP servers.
-
-API keys must not be committed to configuration files.
-Server provenance, permissions and data-handling risks
-should be reviewed before enabling external tools.
-
-#### Observations
-
-MCP standardizes communication between clients and servers
-without requiring identical configuration file formats.
-
-A single MCP server implementation can be reused by
-different clients with suitable configuration.
-
-The course agent provides a minimal implementation for
-understanding tool discovery, transport and execution.
-
-Codex and Cursor demonstrate how these concepts can be
-integrated into general-purpose AI coding environments.
-
-#### Verification and limitations
-
-The course MCP configuration was experimentally verified
-in Google Cloud Shell using Gemini 3.5 Flash Lite.
-
-All three servers were successfully connected.
-The completed implementation exposed nine tools.
-
-The Codex and Cursor examples are documentation-based.
-They were not installed or executed during this assignment.
-
-AI assistance was used for research, implementation
-guidance, test design and documentation.
+AI assistance was used for implementation, testing,
+research and documentation.
