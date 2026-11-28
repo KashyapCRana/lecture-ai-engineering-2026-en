@@ -86,7 +86,36 @@ usage allowance was exhausted.
 
 ### Basic
 
-Pending.
+#### What I implemented
+
+- Published the existing get_lecture_summary function
+  through app/mcp_server.py.
+- Kept the agent code and MCP configuration unchanged
+  from the completed exercise.
+
+#### Results
+
+- The number of available MCP tools increased from 7 to 8.
+- The agent automatically discovered glossary_get_lecture_summary.
+- Asked: What will we learn in Lecture 02?
+
+Actual trace:
+
+    [tool call]   glossary_get_lecture_summary({'lecture': 2})
+    [tool return] glossary_get_lecture_summary -> # Lecture 02 Fine-Tuning and LoRA
+
+- Input tokens: 5784
+- Output tokens: 340
+- Model responses: 2
+- Test results: 24 passed in 5.64 seconds.
+
+#### Observations
+
+The agent discovered the newly published tool without
+requiring changes to the client implementation.
+
+This demonstrates the separation between MCP server-side
+tool registration and client-side tool discovery.
 
 ### Implementation
 
