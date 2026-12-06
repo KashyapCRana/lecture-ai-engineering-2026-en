@@ -65,8 +65,8 @@ Plan: 36 to add, 0 to change, 0 to destroy.
 ### STEP 5: Verification
 
 - Unauthenticated API result: HTTP/2 401
-- Cognito sign-in succeeded.
-- A fresh private browser window displayed the login page.
+- I signed in through Cognito.
+- I opened a private browser window and saw the login page.
 
 Lambda logs:
 
@@ -79,22 +79,22 @@ Lambda logs:
 
 ### Observations and questions
 
-The initial direct Bedrock request failed with ThrottlingException
-because of the daily token allowance. The deployed Lambda successfully
-switched to the temporary shared Bedrock role and returned an answer.
+My first direct Bedrock request hit the daily token limit and returned
+`ThrottlingException`. The deployed Lambda switched to the temporary
+shared Bedrock role and returned an answer.
 
 ## Homework
 
-- Progress: Exercise, Basic, Implementation, Advanced 1, and both Advanced 2 technical exercises completed. Advanced 2-1 batch 2 was AI-assisted. Submission and cleanup are pending.
-- Development environment: Google Cloud Shell.
-- Terraform: 1.17.2.
-- AWS CLI: 2.43.3.
-- Deployment region: us-east-1.
-- Managed Terraform resources: 36.
+I completed the exercise and all four homework levels. I submitted
+the write-up on `lec07`, and PR #8 is open in my fork. Cleanup is
+pending.
+
+I worked in Google Cloud Shell with Terraform 1.17.2 and AWS CLI
+2.43.3. The original deployment in `us-east-1` had 36 managed resources.
 
 ### Basic results
 
-Architecture:
+#### Architecture and access
 
 | Role | AWS service | Terraform resource |
 |---|---|---|
@@ -107,23 +107,18 @@ Architecture:
 | Monitoring | CloudWatch | aws_cloudwatch_log_group.chat_lambda |
 | Permissions | IAM | aws_iam_role.chat_lambda |
 
-Terraform state is stored separately in a private, encrypted,
-versioned S3 bucket with state locking enabled.
+Terraform keeps state in a separate private, encrypted, versioned
+S3 bucket with locking enabled.
 
-Access scope:
+- Anyone can reach the login page. Self-registration is disabled.
+- Only the configured user can sign in, and the chat API requires Cognito authentication.
+- My unauthenticated POST returned HTTP 401.
 
-- The website entry point is publicly reachable.
-- Public self-registration is disabled.
-- Only the configured user is authorized to sign in.
-- The chat API requires Cognito authentication.
-- An unauthenticated POST request returned HTTP 401.
-- A fresh private browser window displayed the login page.
-
-Test question:
+I asked the following question.
 
 Explain cloud computing in five simple bullet points, with one practical example.
 
-Observed results on 2026-12-06 at 11:02 UTC:
+I recorded these results on 2026-12-06 at 11:02 UTC.
 
 - Model: us.amazon.nova-lite-v1:0.
 - Shared Bedrock fallback: activated successfully.
@@ -137,40 +132,36 @@ Observed results on 2026-12-06 at 11:02 UTC:
 - Memory usage: 92 MB out of 128 MB.
 - Response contained five bullet points and a practical example.
 
-Monthly cost estimate:
+#### Monthly cost estimate
 
-Assumptions: 100 users, 10 questions per user per day,
-20 active days per month, giving 20,000 monthly questions.
-
-Using the Amazon Nova Lite on-demand rates published by AWS.
-[AWS Nova pricing reference](https://aws.amazon.com/blogs/machine-learning/prompting-for-the-best-price-performance/)
+I assumed 100 users would each ask 10 questions a day for 20 days
+a month, for 20,000 requests. I used the Amazon Nova Lite on-demand
+rates published by AWS. [AWS Nova pricing reference](https://aws.amazon.com/blogs/machine-learning/prompting-for-the-best-price-performance/)
 
 - Input: 280,000 tokens x USD 0.06 / 1M = USD 0.0168.
 - Output: 4,400,000 tokens x USD 0.24 / 1M = USD 1.056.
 - Estimated monthly inference cost: USD 1.0728.
 
-This estimate excludes free-tier discounts and additional charges
-from Lambda, API Gateway, CloudFront, S3, Cognito and CloudWatch.
-Conversation history and longer responses may increase costs.
+The estimate covers inference before free-tier discounts. Lambda,
+API Gateway, CloudFront, S3, Cognito, and CloudWatch can add costs.
+Conversation history and longer replies can raise the inference cost.
 
 ### AI assistance and personal verification
 
 ChatGPT helped interpret the course requirements, prepare commands,
 review the Terraform plan, troubleshoot Bedrock and calculate costs.
 
-I personally authenticated with AWS, executed the commands,
-reviewed the deployment output, signed into the deployed application,
-submitted the test question and inspected the CloudWatch logs.
+I authenticated with AWS, ran the commands, reviewed the deployment
+output, signed into the app, asked the test question, and checked
+the CloudWatch logs.
 
 ### Implementation
 
 #### Change and reason
 
-Changed maxTokens from 512 to 64 in simplechat/lambda/index.py
-to investigate response completeness, token consumption,
-execution latency and inference costs.
-
-All other generation parameters remained unchanged.
+I lowered `maxTokens` from 512 to 64 in `simplechat/lambda/index.py`
+to see how the limit affected completeness, token use, latency, and
+inference cost. I kept the other generation settings the same.
 
 #### Terraform plan and deployment
 
@@ -179,7 +170,7 @@ All other generation parameters remained unchanged.
 - The source_code_hash changed with the Lambda package.
 - Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
 
-Redacted excerpt from the saved deployment plan:
+The redacted saved plan shows the package change.
 
 ```text
 # aws_lambda_function.chat will be updated in-place
@@ -189,7 +180,7 @@ Plan: 0 to add, 1 to change, 0 to destroy.
 
 #### Before and after results
 
-Test question:
+I used the same question as in Basic.
 
 Explain cloud computing in five simple bullet points, with one practical example.
 
@@ -205,53 +196,37 @@ Explain cloud computing in five simple bullet points, with one practical example
 | Stop reason | end_turn | max_tokens | max_tokens | end_turn |
 | Complete response | Yes | No | No | Yes |
 
-The first modified test included previous conversation history,
-increasing input consumption from 14 to 252 tokens.
+My first test with the lower limit included previous messages, so
+input rose from 14 to 252 tokens. I opened a fresh private browser
+session and asked the same question with an empty history.
 
-I corrected this by opening a fresh private browser session
-and repeating the same question with empty conversation history.
-
-The controlled retest generated exactly 64 output tokens and
-stopped with max_tokens. The response ended midway through
-the third bullet point and omitted the practical example.
-
-Output token consumption decreased by 70.91 percent.
-
-Observed latency also decreased, but differences in cold starts
-and shared Bedrock role initialization prevent attributing
-the entire improvement to the token limit alone.
+The retest produced 64 output tokens, a 70.91 percent decrease,
+and stopped with `max_tokens`. The reply ended midway through the
+third bullet and omitted the example. Latency also fell. Cold
+starts and shared-role setup may have contributed to the difference.
 
 #### Estimated inference cost
 
-Using the Basic workload of 20,000 requests per month:
+I used the Basic workload of 20,000 monthly requests.
 
 - Original: USD 1.0728 per month.
 - Modified: USD 0.3240 per month.
 - Estimated reduction: 69.80 percent.
 
-The reduction came at the expense of response completeness.
-The estimate excludes other AWS services and free-tier discounts.
+The estimate covers inference before free-tier discounts.
 
 #### Rollback procedure and result
 
-1. Restored simplechat/lambda/index.py using git restore.
-2. Verified maxTokens returned to 512.
-3. Passed Python syntax and Terraform validation.
-4. Generated and reviewed the saved rollback plan.
-5. Confirmed restoration of the original source code hash.
-6. Applied the reviewed rollback plan.
-7. Tested the chatbot in a fresh conversation.
-8. Verified CloudWatch logs and the final Terraform plan.
+I used `git restore` on `simplechat/lambda/index.py` and confirmed
+that `maxTokens` was back to 512. Python syntax and Terraform
+validation passed. I checked that the saved rollback plan restored
+the original source code hash, then applied it.
 
-Rollback plan:
-Plan: 0 to add, 1 to change, 0 to destroy.
+- Rollback plan: `Plan: 0 to add, 1 to change, 0 to destroy.`
+- Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
+- Lambda modification took 8 seconds.
 
-Rollback deployment:
-Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
-
-Lambda modification completed after 8 seconds.
-
-Rollback verification on 2026-12-06 at 11:30 UTC:
+I tested a fresh chat and checked CloudWatch on 2026-12-06 at 11:30 UTC.
 
 - Using model: us.amazon.nova-lite-v1:0
 - Shared Bedrock fallback activated successfully.
@@ -262,43 +237,37 @@ Rollback verification on 2026-12-06 at 11:30 UTC:
 - Duration: 5323.29 ms.
 - Complete answer with five bullet points and a practical example.
 
-Final Terraform plan:
-No changes. Your infrastructure matches the configuration.
-
-The original application configuration was fully restored.
+The final Terraform plan reported `No changes. Your infrastructure matches the configuration.`
 
 #### AI assistance and personal verification
 
-ChatGPT assisted with experimental design, code changes,
-Terraform plan review, troubleshooting and documentation.
-
-I personally executed the commands, reviewed the plans,
-approved deployment and rollback, tested the browser application,
-corrected the conversation-history issue and verified CloudWatch logs.
+ChatGPT helped me design the test, edit the code, review Terraform
+plans, troubleshoot, and write up the results. I ran the commands,
+reviewed the plans, approved both applies, and tested the browser
+and CloudWatch results myself.
 
 ### Advanced 1
 
 #### Provider and model
 
-Replaced Amazon Bedrock Nova Lite with Google Gemini
-(gemini-3.5-flash-lite) while preserving the frontend,
-Cognito authentication and API Gateway.
+I switched from Amazon Bedrock Nova Lite to Google Gemini
+(`gemini-3.5-flash-lite`). I kept the same frontend, Cognito
+authentication, and API Gateway.
 
 #### API details
 
-- Bedrock: invoke_model with IAM role authentication.
-- Gemini: generateContent over HTTPS with x-goog-api-key.
-- Converted messages to contents and content to parts.
-- Converted assistant roles to model roles for Gemini.
-- Mapped maxTokens to maxOutputTokens.
-- Normalized response text, finish reason and token usage.
-- Preserved the existing conversationHistory contract.
-- Used Python urllib.request without additional dependencies.
+Bedrock used `invoke_model` with an IAM role. For Gemini, I called
+`generateContent` over HTTPS with `x-goog-api-key` using Python's
+`urllib.request`, so I needed no extra dependencies. I mapped
+`messages` to `contents`, `content` to `parts`, `assistant` to
+`model`, and `maxTokens` to `maxOutputTokens`. I kept the frontend's
+`conversationHistory` format and mapped the response text, finish
+reason, and token usage back to the app's format.
 
 #### Initial API test
 
-Sent a minimal request from Google Cloud Shell asking Gemini
-to tell the story of Momotaro in three lines.
+From Google Cloud Shell, I asked Gemini to tell the story of
+Momotaro in three lines.
 
 - HTTP status: 200.
 - Input tokens: 13.
@@ -308,25 +277,22 @@ to tell the story of Momotaro in three lines.
 
 #### Secure API key management
 
-Created the simplechat/gemini-api-key secret using AWS CLI.
-Entered the key through a hidden terminal prompt and used
-a temporary private file that was deleted afterward.
+I created the `simplechat/gemini-api-key` secret with the AWS CLI.
+I entered the key at a hidden terminal prompt and used a temporary
+private file, which I deleted afterward.
 
-Terraform retrieved only the secret metadata.
-Lambda received the secret ARN as an environment variable.
-A dedicated IAM policy granted secretsmanager:GetSecretValue
-for this specific secret only.
-
-The Lambda retrieved and cached the API key at runtime.
-The key was not placed in source code, Git, Terraform variables,
-Lambda environment variables or Terraform-managed secret values.
+Terraform read only the secret metadata and passed the ARN in a
+Lambda environment variable. I scoped `secretsmanager:GetSecretValue`
+to that one secret. Lambda fetched and cached the key at runtime,
+keeping the value out of source, Git, Terraform variables and state,
+and the Lambda environment.
 
 #### Deployment
 
 Plan: 1 to add, 1 to change, 0 to destroy.
 
-Created aws_iam_role_policy.chat_lambda_gemini and updated
-aws_lambda_function.chat.
+I created `aws_iam_role_policy.chat_lambda_gemini` and updated
+`aws_lambda_function.chat`.
 
 Apply complete! Resources: 1 added, 1 changed, 0 destroyed.
 
@@ -335,7 +301,7 @@ Lambda modification took 13 seconds.
 
 #### Results
 
-Test question:
+I repeated the question from the earlier tests.
 
 Explain cloud computing in five simple bullet points, with one practical example.
 
@@ -350,7 +316,7 @@ Explain cloud computing in five simple bullet points, with one practical example
 | Memory used (MB) | 92 | 91 | 92 |
 | Complete response | Yes | Yes | Yes |
 
-Gemini CloudWatch evidence on 2026-12-06 at 12:31 UTC:
+I recorded this Gemini result from CloudWatch on 2026-12-06 at 12:31 UTC.
 
 - Using model: gemini-3.5-flash-lite
 - finishReason: STOP
@@ -363,51 +329,41 @@ Gemini CloudWatch evidence on 2026-12-06 at 12:31 UTC:
 
 Gemini produced all five bullet points and a practical example.
 
-At Google's Standard paid-tier rates of USD 0.30 per million input
-tokens and USD 2.50 per million output tokens, the observed Gemini
-Lambda call would cost about USD 0.000627 for inference. This is a
-rate-based estimate. [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing/#gemini-3.5-flash-lite)
+I estimate the Gemini Lambda call would cost USD 0.000627 for
+inference at Google's Standard paid-tier rates of USD 0.30 per
+million input tokens and USD 2.50 per million output tokens.
+[Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing/#gemini-3.5-flash-lite)
 
-Gemini applies project-level request and token limits that vary by
-model and usage tier. The experiment recorded successful responses
-and did not measure the project's quota. [Gemini API rate limits](https://ai.google.dev/gemini-api/docs/rate-limits)
+Gemini's project-level request and token limits vary by model and
+tier. I made successful calls and left the quota unmeasured.
+[Gemini API rate limits](https://ai.google.dev/gemini-api/docs/rate-limits)
 
-Gemini had lower observed latency, but the experiment used
-individual requests with different output lengths and provider
-initialization overheads. It is not a definitive performance benchmark.
+Gemini was faster in these individual calls. Output lengths and
+provider setup times differed, so the comparison is limited.
 
 #### Observed failures and troubleshooting
 
-No Gemini authentication, HTTP, quota or response parsing
-failure was observed during the successful API and Lambda tests.
-
-The earlier Bedrock account quota issue was handled by the
-course-provided shared Bedrock fallback.
+I saw no Gemini authentication, HTTP, quota, or parsing errors in
+the API and Lambda tests. The course's shared Bedrock role handled
+the earlier Bedrock quota error.
 
 During restoration, the Lambda archive hash differed from the
-original deployment hash despite a clean source diff.
-
-I inspected the ZIP archive and confirmed that index.py and
-requirements.txt both matched the original Git source byte for byte.
-The precise archive metadata difference was not established.
+original deployment hash even though the source diff was clean.
+I checked that `index.py` and `requirements.txt` in the ZIP matched
+the original Git files byte for byte. The exact metadata difference
+in the archive remains unknown.
 
 #### Restoration before Advanced 2
 
-Preserved a private patch of the Gemini implementation.
+I kept a private patch of the Gemini changes, restored the original
+Lambda source and Terraform settings, and set `model_id` back to
+`us.amazon.nova-lite-v1:0`. The apply removed the dedicated Gemini
+IAM policy and updated the Lambda in 14 seconds.
 
-Restored the original Lambda source and Terraform configuration
-and changed model_id back to us.amazon.nova-lite-v1:0.
+- Restoration plan: `Plan: 0 to add, 1 to change, 1 to destroy.`
+- Apply complete! Resources: 0 added, 1 changed, 1 destroyed.
 
-Restoration plan:
-Plan: 0 to add, 1 to change, 1 to destroy.
-
-The only destroyed resource was the dedicated Gemini IAM policy.
-
-Apply complete! Resources: 0 added, 1 changed, 1 destroyed.
-
-Lambda modification completed after 14 seconds.
-
-Restoration evidence on 2026-12-06 at 12:36 UTC:
+I recorded the restored Bedrock result on 2026-12-06 at 12:36 UTC.
 
 - Using model: us.amazon.nova-lite-v1:0
 - Shared Bedrock fallback activated successfully.
@@ -418,22 +374,16 @@ Restoration evidence on 2026-12-06 at 12:36 UTC:
 - Duration: 7709.15 ms.
 - Complete answer generated successfully.
 
-Final Terraform plan:
-No changes. Your infrastructure matches the configuration.
-
-Managed Terraform resource count: 36.
-No remaining source modifications under simplechat/.
-
-The Gemini secret will be deleted during final cleanup.
+The final Terraform plan reported `No changes. Your infrastructure matches the configuration.`
+At this point, Terraform managed 36 resources and my source diff
+under `simplechat/` was clean.
 
 #### AI assistance and personal verification
 
-ChatGPT assisted with API integration, secure credential
-management, code generation, plan review and analysis.
-
-I personally executed the commands, tested the API, created
-the secret, reviewed Terraform plans, tested the browser,
-verified CloudWatch logs and checked the restored ZIP contents.
+ChatGPT helped me with the API integration, credential handling,
+code, plan review, and analysis. I ran the commands, tested the
+API and browser, created the secret, reviewed the plans, and
+checked the CloudWatch logs and restored ZIP.
 
 ### Advanced 2
 
@@ -441,18 +391,18 @@ verified CloudWatch logs and checked the restored ZIP contents.
 
 #### 2-1 Blue, Green, and acceptance criteria
 
-Published Nova Lite as Blue v1 and routed API Gateway through the
-`live` alias. The first browser test returned HTTP 500. A browser
-retry succeeded without an infrastructure change. The cause was
-undetermined.
+I published Nova Lite as Blue v1 and pointed API Gateway at the
+`live` alias. My first browser test returned HTTP 500. Retrying in
+the browser worked without an infrastructure change. I did not
+find the cause.
 
-Green v2 changed only the model to Nova Micro. The canary sent 90%
-of traffic to Blue and 10% to Green. Before deploying Green, I
-required at least three Green invocations, zero Lambda or application
-errors, relevant and complete answers, and no `max_tokens` stop.
-Green's warm mean had to be at most twice Blue's. I excluded cold
-starts and required warm samples for both versions. I allowed up to
-three batches of 30 requests if the evidence was insufficient.
+For Green v2, I changed only the model to Nova Micro and sent it 10%
+of traffic, with 90% going to Blue. Before deployment, I required at
+least three Green requests, zero Lambda or application errors, and
+relevant, complete replies with no `max_tokens` stops. I excluded
+cold starts, required warm samples from both versions, and set
+Green's warm mean limit at twice Blue's. I allowed up to three
+batches of 30 requests.
 
 | Stage | Final Terraform plan summary |
 |---|---|
@@ -464,113 +414,101 @@ three batches of 30 requests if the evidence was insufficient.
 
 #### 2-1 canary results and promotion decision
 
-I ran batch 1 manually. Codex ran batch 2 at my request and with my
-approval. This deviated from the manual execution requirement for
-2-1. I reviewed the combined results and approved the decision to
-promote Green version 2. I performed the promotion, rollback, and
-drift exercise manually.
+I ran batch 1 myself. I asked Codex to run batch 2 and approved it,
+which departed from the manual execution requirement for 2-1.
+I reviewed both batches, approved promotion to Green v2, and ran
+the promotion, rollback, and drift exercise myself.
 
 | Version | Requests | Errors | Cold starts | Warm samples | Mean warm latency (ms) |
 |---|---:|---:|---:|---:|---:|
 | Blue v1 (Nova Lite) | 57 | 0 | 2 | 55 | 653.65 |
 | Green v2 (Nova Micro) | 3 | 0 | 2 | 1 | 379.35 |
 
-All 60 `Hello` responses were relevant and complete and ended with
-`end_turn`. Green reached the predefined minimum of three requests,
-and its mean warm latency was below the limit of twice Blue's mean
-(1307.30 ms). Green had one warm sample, which limits the latency
-comparison. The criteria were met after two batches.
+All 60 replies to `Hello` were relevant and complete and ended with
+`end_turn`. After two batches, Green met the three-request minimum
+and stayed below the warm latency limit of 1307.30 ms. The comparison
+rests on one warm Green sample.
 
 Batch 1 split 28 Blue to 2 Green. Batch 2 split 29 Blue to 1 Green.
 
 #### 2-1 promotion, timed rollback, and drift
 
-The promotion plan updated only `aws_lambda_alias.live`, set the
-primary version to 2, and removed weighted routing. After applying
-it, five of five verification invocations reached v2.
+I applied the alias-only promotion plan to make v2 primary and
+remove weighted routing. All five verification calls reached v2.
 
-The rollback plan updated only the alias and returned it to v1.
-The Terraform apply took 15,411 ms in total, and Terraform reported
-the AWS alias modification completed after about one second. Five of
-five verification invocations reached v1.
+I rolled the alias back to v1. The Terraform apply took 15,411 ms.
+Terraform reported that the AWS alias update took about one second.
+All five verification calls reached v1.
 
-I deliberately introduced drift by setting the AWS alias directly
-to v2. Terraform detected the difference and proposed one in-place
-update, from v2 back to v1. I treated the reviewed Terraform
-configuration as authoritative and applied the reconciliation plan.
-The final alias had primary version 1 with no weighted routing.
-The final plan reported `No changes. Your infrastructure matches the configuration.`
+I set the AWS alias directly to v2 to introduce drift. Terraform
+proposed one in-place update back to v1. I kept Terraform as the
+source of truth and applied that plan. The alias returned to v1
+with no weighted routing, and the final plan reported
+`No changes. Your infrastructure matches the configuration.`
 
 #### 2-2 AI-assisted experiment setup
 
-- AI agent and model: Codex (GPT-6).
+- I used Codex with GPT-6.2-Sol high.
 - Prompt excerpt: “Reduce maxTokens from 512 to 16. Keep the same
   Nova Lite model as the live Blue version so that the only
   experimental difference is the output token limit.”
-- The prompt also required a substantive shared test question,
-  the acceptance criteria below, separate evidence, and explicit
-  human approval at deployment, canary decision, and final switch
-  or rollback.
-- Experimental difference from 2-1: 2-1 compared Nova Lite with
-  Nova Micro. 2-2 holds the model fixed and changes the output
-  token limit. Codex prepares and executes approved steps in 2-2.
+- I also asked Codex to use the same test question for both
+  versions, follow the criteria below, save the evidence separately,
+  and wait for me at each approval checkpoint.
+- In 2-1 I compared Nova Lite and Nova Micro. In 2-2 both versions
+  used Nova Lite, and I tested a lower output limit with Codex
+  running the approved steps.
 
-Test question for both versions, with empty conversation history:
+I used the same question and an empty conversation history for both versions.
 
 > Explain the three main stages of the water cycle (evaporation,
 > condensation, and precipitation) in three numbered points.
 > Give one everyday example for each stage.
 
-Before deployment I set these criteria: zero Lambda function
-errors and zero application-level errors, at least three Green
-requests, relevant and complete answers, and no truncation or
-`max_tokens` stops. A complete answer must explain all three stages
-and give an everyday example for each. Green's mean warm Lambda
-duration must be at most twice Blue's. Exclude cold starts and
-require warm samples from both versions. Begin with 30 requests and
-add 30-request batches only if more evidence is needed, up to 90.
+Before deployment, I required zero Lambda function and application
+errors, at least three Green requests, and relevant, complete
+answers with no truncation or `max_tokens` stops. A complete answer
+had to explain all three stages and give an everyday example for
+each. I excluded cold starts, required warm samples from both
+versions, and set Green's warm mean limit at twice Blue's. I asked
+for 30 requests first and additional batches of 30 only as needed,
+up to 90 requests.
 
 #### 2-2 Checkpoint 1 — Green deployment plan
 
-Codex verified the target `simplechat-chat:live` in `us-east-1`
-(account `<ACCOUNT_ID>`). The live alias routed 100% to Nova Lite v1.
-The latest function configuration still used Nova Micro from 2-1.
-The saved plan restores Nova Lite for the new published version and
-deploys the package with the 16-token cap. The alias keeps Blue v1
-as primary and gives the newly published version 10% of requests.
-The new version number will be available after apply.
+Codex checked `simplechat-chat:live` in `us-east-1` (account
+`<ACCOUNT_ID>`). The alias sent 100% to Nova Lite v1, while the
+latest function configuration still used Nova Micro from 2-1.
+The plan restored Nova Lite for the new version, set the 16-token
+cap, and sent 10% of traffic to that version. The cap could cut off
+replies for users routed to Green.
 
-The saved plan contains two in-place updates, to
-`aws_lambda_function.chat` and `aws_lambda_alias.live`. The plan
-summary is `Plan: 0 to add, 2 to change, 0 to destroy.` The cap can
-truncate replies for users routed to Green while the canary runs.
-I reviewed Checkpoint 1 and explicitly approved only the saved
-Green deployment plan at `advanced2-2-green.asm_24qo/day7.tfplan`.
+I reviewed the two in-place updates to `aws_lambda_function.chat`
+and `aws_lambda_alias.live` and approved only
+`advanced2-2-green.asm_24qo/day7.tfplan`.
+The summary was `Plan: 0 to add, 2 to change, 0 to destroy.`
 
-Codex verified the saved plan and Lambda package checksums and
-applied the approved plan. Terraform reported
+Codex checked both the plan and package checksums before applying
+the approved plan. Terraform reported
 `Apply complete! Resources: 0 added, 2 changed, 0 destroyed.`
 AWS confirmed that Green v3 was active, used Nova Lite, and matched
-the reviewed package. The live alias routed 90% to Blue v1 and 10%
-to Green v3.
+the reviewed package. The alias sent 90% to Blue v1 and 10% to Green v3.
 
 #### 2-2 Checkpoint 2 — Canary report and recommendation
 
-Codex invoked the live alias 30 times with the recorded question
-and an empty conversation history. The invocation logs identified
-Nova Lite on both versions. The first batch reached the Green and
-warm sample minimums.
+Codex sent 30 requests through the live alias using the test question
+and an empty history. The logs showed Nova Lite on both versions.
+One batch met the Green and warm sample minimums.
 
 | Version | Requests | Lambda errors | Application errors | Cold starts | Warm samples | Mean warm latency (ms) | Stop reasons |
 |---|---:|---:|---:|---:|---:|---:|---|
 | Blue v1 | 27 | 0 | 0 | 1 | 26 | 1813.39 | 27 `end_turn` |
 | Green v3 | 3 | 0 | 0 | 1 | 2 | 448.47 | 3 `max_tokens` |
 
-All 27 Blue replies supplied explanations and everyday examples
-for all three stages. The Blue reply to request 10 incorrectly
-listed mist and dew among the forms of precipitation. Typical
-examples in other Blue replies included a drying puddle, dew
-forming on grass, and rain during a storm.
+All 27 Blue replies explained all three stages and gave examples
+such as a drying puddle, dew forming on grass, and rain during a
+storm. Blue's reply to request 10 incorrectly listed mist and dew
+as forms of precipitation.
 
 All three Green replies stopped in their introductions:
 
@@ -578,54 +516,45 @@ All three Green replies stopped in their introductions:
 - Request 18: “Certainly! Here are the three main stages of the water cycle with everyday examples:”
 - Request 25: “Certainly! Here are the three main stages of the water cycle, along with an”
 
-Green met the request count, error, and warm latency criteria.
-Its warm mean was below the 3626.77 ms limit, based on two warm
-Green samples. All three Green replies were on topic but
-incomplete, with no stage explanations or examples. The visible
-truncation and `max_tokens` stops failed the quality criteria.
-Codex recommended rollback to 100% Blue v1.
-
-After the batch, AWS still reported 90% v1 and 10% v3. I reviewed
-the canary and rejected Green v3 because all three replies were
-truncated and ended with `max_tokens`, despite successful HTTP
-responses and acceptable latency. I approved the decision to roll
-back to 100% Blue v1. Approval to apply the saved rollback plan is
-a separate checkpoint.
+Green met the request count, error, and latency criteria. Its warm
+mean was below the 3626.77 ms limit, based on two warm samples.
+All three Green replies were on topic and returned HTTP 200, yet
+`max_tokens` cut them off before any explanations or examples.
+I rejected Green v3 and agreed with Codex's recommendation to roll
+back to 100% Blue v1. AWS still showed 90% v1 and 10% v3 after the
+canary. I reviewed the rollback plan separately before approving it.
 
 #### 2-2 Checkpoint 3 — Saved rollback plan
 
 Codex set `canary_weight = 0` and kept `stable_version = "1"`.
-The saved plan at `advanced2-2-rollback.n4pvy3m4/day7.tfplan`
-contains one in-place change to `aws_lambda_alias.live`. It removes
-the 10% weight on v3 and leaves v1 as primary, so the expected
-routing is 100% Blue v1. The plan summary is
-`Plan: 0 to add, 1 to change, 0 to destroy.` The Lambda source
-and published versions are unchanged by the rollback plan.
-I reviewed Checkpoint 3 and explicitly approved applying only
-`advanced2-2-rollback.n4pvy3m4/day7.tfplan`.
+The plan removed Green's 10% weight from `aws_lambda_alias.live`,
+so Blue v1 would receive 100% of traffic. The Lambda source and
+published versions stayed the same. I approved only
+`advanced2-2-rollback.n4pvy3m4/day7.tfplan`, with the summary
+`Plan: 0 to add, 1 to change, 0 to destroy.`
 
-Codex verified the plan checksum and applied that file. Terraform
-reported `Apply complete! Resources: 0 added, 1 changed, 0 destroyed.`
-The apply took 15,071 ms. AWS confirmed that `live` had primary
-version 1 and no weighted routing. Five of five requests reached
-v1, returned HTTP 200 without Lambda or application errors, and
-ended with `end_turn`. Codex checked the actual answers. Each
-explained all three water-cycle stages and gave one everyday
-example per stage. The final Terraform plan reported
+Codex checked the plan checksum and applied the file in 15,071 ms.
+Terraform reported `Apply complete! Resources: 0 added, 1 changed, 0 destroyed.`
+AWS confirmed that `live` routed 100% to v1 with no weighted
+routing. All five requests reached v1, returned HTTP 200 without
+Lambda or application errors, and ended with `end_turn`. Codex
+checked the replies and found an explanation and an everyday
+example for each stage in all five. The final plan reported
 `No changes. Your infrastructure matches the configuration.`
 
-No approval checkpoint was bypassed in 2-2. The Blue factual error
-recorded at Checkpoint 2 was a model output error. The 2-2 Green
-version failed the completeness criterion even though it was
-faster and returned successful HTTP responses. In 2-1 the model
-change met the predefined criteria for the greeting prompt and
-was promoted before the timed rollback and drift demonstration.
-In 2-2 I reviewed and decided at all three checkpoints, and Codex
-executed the approved deployment and rollback and ran the canary.
+I made the decisions at all three 2-2 checkpoints. Codex ran the
+canary and applied the two plans I approved. I saw no skipped
+approval checkpoints. The factual error in Blue request 10 came
+from the model's reply.
 
 ## Cleanup
 
 <!-- Complete and push when done with AWS. If continuing beyond the deadline, record the planned cleanup date and update this section afterward. -->
 
-- Cleanup status: Planned for December 6, 2026, after submission and approval.
-- After approved cleanup, record the final Terraform destroy and redacted state bucket deletion results. The separately managed Gemini secret also remains pending deletion.
+I planned cleanup for December 6, 2026. After submission, Codex
+saved a destroy plan for 37 course resources. The plan is waiting
+for approval. The app, Terraform state bucket, and Gemini secret
+are still in place.
+
+After cleanup, I will record the final Terraform destroy result and
+the state bucket deletion result with the account ID redacted.
