@@ -86,8 +86,8 @@ shared Bedrock role and returned an answer.
 ## Homework
 
 I completed the exercise and all four homework levels. I submitted
-the write-up on `lec07`, and PR #8 is open in my fork. Cleanup is
-pending.
+the write-up on `lec07`, and PR #8 is open in my fork. I finished
+AWS cleanup on December 6, 2026.
 
 I worked in Google Cloud Shell with Terraform 1.17.2 and AWS CLI
 2.43.3. The original deployment in `us-east-1` had 36 managed resources.
@@ -551,10 +551,18 @@ from the model's reply.
 
 <!-- Complete and push when done with AWS. If continuing beyond the deadline, record the planned cleanup date and update this section afterward. -->
 
-I planned cleanup for December 6, 2026. After submission, Codex
-saved a destroy plan for 37 course resources. The plan is waiting
-for approval. The app, Terraform state bucket, and Gemini secret
-are still in place.
+I approved the saved destroy plan for the 37 course resources.
+On December 6, 2026, at 14:27 UTC, Terraform reported
+`Apply complete! Resources: 0 added, 0 changed, 37 destroyed.`
+Codex confirmed that Terraform listed no remaining resources and
+checked that the app's API Gateway, S3 bucket, Lambda, Cognito pool,
+CloudFront distribution, CloudWatch log group, and IAM role were gone.
 
-After cleanup, I will record the final Terraform destroy result and
-the state bucket deletion result with the account ID redacted.
+I approved the remaining cleanup on December 6, 2026. Codex checked
+that Terraform state was empty again, then ran the course's state
+bucket deletion script with its safety checks enabled. The script
+reported `Deleted bucket <STATE_BUCKET>.` and S3 confirmed the bucket
+was gone.
+
+At 14:31 UTC, AWS Secrets Manager accepted permanent deletion of
+`simplechat/gemini-api-key` in `us-east-1` with no recovery window.
