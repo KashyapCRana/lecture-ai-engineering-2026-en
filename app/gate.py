@@ -34,7 +34,14 @@ EXPERIMENT = "lec08-gate"
 
 # Match the citation supplied by the localized DB, or the plain Lecture N / PDF p.N fallback.
 CITATION = re.compile('(?i)\\bLecture\\s+(?P<lecture>\\d+)\\s*[·•,:–-]?\\s*(?:(?:translated\\ PDF|Japanese\\ source|PDF)\\s*[,،:]?\\s*)?(?:p(?:age)?\\.?)\\s*(?P<page>\\d+)')
-CHECK_NAMES = {'citation': 'Citation', 'searched': 'Search', 'no_search_error': 'No search error', 'expected_lecture': 'Expected lecture'}
+ADDITIONAL_CITED_PAGE = re.compile(r"\s*(?:[,،](?:\s*and\b)?|\band\b)\s*p(?:age)?\.?\s*(?P<page>\d+)", re.IGNORECASE)
+CHECK_NAMES = {
+    "citation": "Citation",
+    "searched": "Search",
+    "no_search_error": "No search error",
+    "expected_lecture": "Expected lecture",
+    "cited_pages_retrieved": "Cited pages retrieved",
+}
 
 # Inputs that determine an answer, mapped to the fields recorded in an MLflow run.
 CATEGORIES = {
@@ -156,13 +163,23 @@ def check_answer(answer: str, called: list[str], search_errors: list[str], expec
 
     retrieved contains pairs of (lecture, cited page) returned by search.
     """
-    cited = {int(match["lecture"]) for match in CITATION.finditer(answer)}
-    # TODO(Lecture 08 implementation): Check that cited pages are in retrieved.
+    cited_pages = set()
+    for citation in CITATION.finditer(answer):
+        lecture = int(citation["lecture"])
+        cited_pages.add((lecture, int(citation["page"])))
+
+        # Continue the primary page list up to a translation label or other text.
+        page = ADDITIONAL_CITED_PAGE.match(answer, citation.end())
+        while page:
+            cited_pages.add((lecture, int(page["page"])))
+            page = ADDITIONAL_CITED_PAGE.match(answer, page.end())
+
     return {
-        "citation": bool(cited),
+        "citation": bool(cited_pages),
         "searched": "search_materials" in called,
         "no_search_error": not search_errors,
-        "expected_lecture": expect_lecture in cited,
+        "expected_lecture": any(lecture == expect_lecture for lecture, _ in cited_pages),
+        "cited_pages_retrieved": bool(cited_pages) and cited_pages <= retrieved,
     }
 
 
